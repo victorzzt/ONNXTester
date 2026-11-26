@@ -4,7 +4,7 @@
  * Request validation stays on the HTTP thread. Actual Python/FFmpeg synthesis
  * runs in one worker thread per job behind a CPU-sized bounded FIFO queue.
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { availableParallelism } from "node:os";
 import path from "node:path";
@@ -56,10 +56,22 @@ export function createOnnxRuntime({ root, audioRoot, tempRoot, scanModels, toPub
   const bridge = path.join(root, "tools", "synthesize_piper.py");
 
   function localPythonEnvironmentReady() {
-    return existsSync(localPython)
-      && existsSync(path.join(localPackages, "piper", "__init__.py"))
-      && existsSync(path.join(localPackages, "onnxruntime", "__init__.py"))
-      && existsSync(localMarker);
+    if (!existsSync(localPython)
+      || !existsSync(path.join(localPackages, "piper", "__init__.py"))
+      || !existsSync(path.join(localPackages, "onnxruntime", "__init__.py"))
+      || !existsSync(localMarker)) {
+      return false;
+    }
+
+    try {
+      const marker = JSON.parse(readFileSync(localMarker, "utf8").replace(/^\uFEFF/, ""));
+      return marker.piper === "1.7.0"
+        && Array.isArray(marker.piperExtras)
+        && marker.piperExtras.includes("zh")
+        && marker.piperExtras.includes("ja");
+    } catch {
+      return false;
+    }
   }
 
   function requiredLocalEnvironmentReady() {

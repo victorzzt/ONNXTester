@@ -1,9 +1,14 @@
 .local-env/
 .codex/
-data/audio/*
-data/models/*
-data/tmp/*
+# Runtime-generated media, downloaded models, and temporary files.
+data/audio/**
+data/models/**
+data/tmp/**
 !data/audio/.gitkeep
 !data/models/.gitkeep
 !data/tmp/.gitkeep
+# Piper's on-demand Chinese phonemizer model and Python bytecode caches.
+g2pW/
+__pycache__/
+*.py[cod]
 DEVELOPMENT_HANDOFF.local.md

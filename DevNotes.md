@@ -67,13 +67,14 @@ Runtime artifacts use fixed versions, exact URLs, and SHA-256 values. Cached art
 | --- | --- |
 | CPython / Windows | 3.10.20, `python-build-standalone` 20260718 Windows x86_64 |
 | CPython / Linux | 3.10.20, `python-build-standalone` 20260718 Linux x86_64 GNU |
-| Piper | 1.5.0 |
+| Piper | 1.7.0 with `zh` and `ja` extras |
+| Chinese/Japanese phonemizers | `g2pW`, `transformers`, `sentence-stream`, `unicode-rbnf`, `pyopenjtalk-plus`, SudachiPy and its core dictionary; every wheel is pinned |
 | ONNX Runtime | 1.23.2 |
 | NumPy | 2.2.6 |
 | FFmpeg / Windows | 8.1.2 gyan.dev essentials, GPLv3 |
 | FFmpeg / Linux | 6.1.1 eugeneware static binaries, GPLv3 |
 
-Windows wheel pins are stored in `tools/local-runtime-requirements.txt` and `tools/local-runtime-wheels.json`. Linux pins are separate in `tools/local-runtime-requirements-linux.txt` and `tools/local-runtime-wheels-linux.json`; the Linux list omits Windows-only `pyreadline3` and uses manylinux native wheels.
+Windows wheel pins are stored in `tools/local-runtime-requirements.txt` and `tools/local-runtime-wheels.json`. Linux pins are separate in `tools/local-runtime-requirements-linux.txt` and `tools/local-runtime-wheels-linux.json`; the Linux list omits Windows-only `pyreadline3` and uses manylinux native wheels. Both installs include Piper's Chinese (`zh`) and Japanese (`ja`) phonemizers and their pinned dependencies.
 
 Windows wheel 固定信息位于 `tools/local-runtime-requirements.txt` 与 `tools/local-runtime-wheels.json`。Linux 使用独立的 `tools/local-runtime-requirements-linux.txt` 与 `tools/local-runtime-wheels-linux.json`；Linux 清单不包含 Windows 专用的 `pyreadline3`，并使用 manylinux 原生 wheel。
 
@@ -87,9 +88,9 @@ Python synthesis runs with `-I -S`. Before every managed Python invocation, `PYT
 
 Python 合成使用 `-I -S`。每次调用受管 Python 前，都会从子进程环境中移除 `PYTHONHOME`、`PYTHONPATH`、Conda 变量和 Conda 命令修饰变量，并设置 `PYTHONNOUSERSITE=1`。`tools/synthesize_piper.py` 在导入 Piper 前，只把选定的 `.local-env/packages` 显式加入 `sys.path`。
 
-The installer import-checks Piper, NumPy, and ONNX Runtime before marking Python ready. FFmpeg startup and `libmp3lame` availability are also checked before the complete runtime marker is written.
+The installer import-checks Piper 1.7.0, NumPy, ONNX Runtime, and the Chinese/Japanese phonemizer modules before marking Python ready. The install marker records the Piper version and enabled language extras, so an older or incomplete runtime is repaired by `-install`. FFmpeg startup and `libmp3lame` availability are also checked before the complete runtime marker is written.
 
-安装器会在把 Python 标记为就绪前导入检查 Piper、NumPy 和 ONNX Runtime；写入完整运行时标记前，还会检查 FFmpeg 能否启动以及是否包含 `libmp3lame`。
+安装器会在把 Python 标记为就绪前导入检查 Piper 1.7.0、NumPy、ONNX Runtime，以及中文/日文音素器模块。安装标记会记录 Piper 版本和启用的语言 extra，因此旧版或不完整环境会在执行 `-install` 时重新安装。写入完整运行时标记前，还会检查 FFmpeg 能否启动以及是否包含 `libmp3lame`。
 
 ## Synthesis flow / 合成流程
 

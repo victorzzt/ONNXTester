@@ -23,6 +23,7 @@ WHEEL_MANIFEST_FILE="$PROJECT_ROOT/tools/local-runtime-wheels-linux.json"
 DOWNLOADER="$PROJECT_ROOT/tools/download_runtime_asset.mjs"
 
 PYTHON_VERSION=3.10.20
+PIPER_VERSION=1.7.0
 PYTHON_ARCHIVE='cpython-3.10.20+20260718-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz'
 PYTHON_ARCHIVE_PATH="$DOWNLOAD_ROOT/$PYTHON_ARCHIVE"
 PYTHON_URL='https://github.com/astral-sh/python-build-standalone/releases/download/20260718/cpython-3.10.20%2B20260718-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz'
@@ -97,7 +98,10 @@ local_python_ready() {
   [ -x "$PYTHON_EXE" ] \
     && [ -f "$PIPER_MODULE" ] \
     && [ -f "$ONNX_MODULE" ] \
-    && [ -f "$INSTALL_MARKER" ]
+    && [ -f "$INSTALL_MARKER" ] \
+    && invoke_isolated_python -I -S -c \
+      'import json, sys; marker = json.load(open(sys.argv[1], encoding="utf-8")); sys.exit(0 if marker.get("piper") == sys.argv[2] and marker.get("piperExtras") == ["zh", "ja"] else 1)' \
+      "$INSTALL_MARKER" "$PIPER_VERSION" >/dev/null 2>&1
 }
 
 local_ffmpeg_ready() {
@@ -163,7 +167,8 @@ write_python_marker() {
   cat > "$INSTALL_MARKER" <<EOF
 {
   "python": "$PYTHON_VERSION",
-  "piper": "1.5.0",
+  "piper": "$PIPER_VERSION",
+  "piperExtras": ["zh", "ja"],
   "onnxruntime": "1.23.2",
   "architecture": "linux-x86_64",
   "installedAt": "$installed_at"
@@ -176,7 +181,8 @@ write_install_marker() {
   cat > "$INSTALL_MARKER" <<EOF
 {
   "python": "$PYTHON_VERSION",
-  "piper": "1.5.0",
+  "piper": "$PIPER_VERSION",
+  "piperExtras": ["zh", "ja"],
   "onnxruntime": "1.23.2",
   "ffmpeg": "$FFMPEG_VERSION",
   "ffmpegBuild": "eugeneware static GPLv3",
@@ -211,10 +217,10 @@ install_local_python() {
   mv -- "$EXTRACT_ROOT/python" "$PYTHON_ROOT"
   remove_runtime_child "$EXTRACT_ROOT"
 
-  printf '%s\n' 'Downloading pinned Piper/ONNX Runtime wheels...'
+  printf '%s\n' 'Downloading pinned Piper, language phonemizer, and ONNX Runtime wheels...'
   node "$DOWNLOADER" --manifest "$WHEEL_MANIFEST_FILE" --output-directory "$WHEEL_ROOT"
 
-  printf '%s\n' 'Installing Piper and ONNX Runtime into the project...'
+  printf '%s\n' 'Installing Piper and language phonemizers into the project...'
   mkdir -p -- "$PACKAGES_ROOT"
   invoke_isolated_python -I -m pip install \
     --no-index \
@@ -225,7 +231,7 @@ install_local_python() {
     --requirement "$REQUIREMENTS_FILE"
 
   invoke_isolated_python -I -S -c \
-    'import sys; sys.path.insert(0, sys.argv[1]); import piper, numpy, onnxruntime; print("Piper runtime import check passed")' \
+    'import sys; sys.path.insert(0, sys.argv[1]); import piper, numpy, onnxruntime, piper.phonemize_chinese, piper.phonemize_japanese, transformers, sentence_stream, unicode_rbnf, pyopenjtalk; print("Piper 1.7.0 Chinese/Japanese runtime import check passed")' \
     "$PACKAGES_ROOT"
 
   write_python_marker

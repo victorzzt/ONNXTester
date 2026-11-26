@@ -39,6 +39,7 @@ $ArchivePath = Join-Path $DownloadRoot $ArchiveName
 $ArchiveUrl = "https://github.com/astral-sh/python-build-standalone/releases/download/20260718/cpython-3.10.20%2B20260718-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
 $ArchiveSha256 = "cf7eae46857d3e4ece9f14711e477566069fbd4cf7874658132284e515d242f8"
 $InstallMarker = Join-Path $RuntimeRoot "install.json"
+$PiperVersion = "1.7.0"
 $FfmpegVersion = "8.1.2"
 $FfmpegRoot = Join-Path $RuntimeRoot "ffmpeg"
 $FfmpegExe = Join-Path $FfmpegRoot "bin\ffmpeg.exe"
@@ -53,10 +54,23 @@ $FfmpegExtractRoot = Join-Path $RuntimeRoot "ffmpeg-extract"
 # Component readiness checks
 # ---------------------------------------------------------------------------
 function Test-LocalPythonEnvironment {
-    return (Test-Path -LiteralPath $PythonExe -PathType Leaf) -and
+    $hasRuntimeFiles = (Test-Path -LiteralPath $PythonExe -PathType Leaf) -and
         (Test-Path -LiteralPath $PiperModule -PathType Leaf) -and
         (Test-Path -LiteralPath $OnnxRuntimeModule -PathType Leaf) -and
         (Test-Path -LiteralPath $InstallMarker -PathType Leaf)
+    if (-not $hasRuntimeFiles) {
+        return $false
+    }
+
+    try {
+        $marker = Get-Content -LiteralPath $InstallMarker -Raw | ConvertFrom-Json
+        $extras = @($marker.piperExtras)
+        return ([string] $marker.piper -eq $PiperVersion) -and
+            ($extras -contains "zh") -and ($extras -contains "ja")
+    }
+    catch {
+        return $false
+    }
 }
 
 function Test-LocalFfmpeg {
@@ -227,7 +241,7 @@ function Install-LocalPythonEnvironment {
     Remove-Item -LiteralPath $ExtractRoot -Recurse -Force
 
     # The wheel manifest contains the only permitted package URLs and hashes.
-    Write-Host "Downloading pinned Piper/ONNX Runtime wheels..."
+    Write-Host "Downloading pinned Piper, language phonemizer, and ONNX Runtime wheels..."
     New-Item -ItemType Directory -Path $WheelRoot -Force | Out-Null
     $wheelManifest = Get-Content -LiteralPath $WheelManifestFile -Raw | ConvertFrom-Json
     foreach ($wheel in $wheelManifest) {
@@ -265,7 +279,7 @@ function Install-LocalPythonEnvironment {
     }
 
     # pip works offline here: every wheel was downloaded and verified above.
-    Write-Host "Installing Piper and ONNX Runtime into the project..."
+    Write-Host "Installing Piper and language phonemizers into the project..."
     New-Item -ItemType Directory -Path $PackagesRoot -Force | Out-Null
     Invoke-IsolatedPython -PythonArguments @(
         "-I", "-m", "pip", "install",
@@ -277,14 +291,15 @@ function Install-LocalPythonEnvironment {
         "--requirement", $RequirementsFile
     )
 
-    # Import the three core packages before declaring the runtime ready.
+    # Import the core runtime and both optional phonemizers before marking ready.
     $escapedPackages = $PackagesRoot.Replace("\", "\\").Replace("'", "\'")
-    $validationCode = "import sys; sys.path.insert(0, '$escapedPackages'); import piper, numpy, onnxruntime; print('Piper runtime import check passed')"
+    $validationCode = "import sys; sys.path.insert(0, '$escapedPackages'); import piper, numpy, onnxruntime, piper.phonemize_chinese, piper.phonemize_japanese, transformers, sentence_stream, unicode_rbnf, pyopenjtalk; print('Piper 1.7.0 Chinese/Japanese runtime import check passed')"
     Invoke-IsolatedPython -PythonArguments @("-I", "-S", "-c", $validationCode)
 
     @{
         python = "3.10.20"
-        piper = "1.5.0"
+        piper = $PiperVersion
+        piperExtras = @("zh", "ja")
         onnxruntime = "1.23.2"
         architecture = "windows-x86_64"
         installedAt = [DateTime]::UtcNow.ToString("o")
@@ -412,7 +427,8 @@ function Install-LocalEnvironment {
     }
     @{
         python = "3.10.20"
-        piper = "1.5.0"
+        piper = $PiperVersion
+        piperExtras = @("zh", "ja")
         onnxruntime = "1.23.2"
         ffmpeg = $FfmpegVersion
         ffmpegBuild = "gyan.dev essentials GPLv3"
